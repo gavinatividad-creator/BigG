@@ -129,7 +129,7 @@ const shrink=(file,max)=>new Promise((ok,no)=>{let i=new Image;i.onload=()=>{let
 async function analyze(file){let pv=$('#pv');try{shot=await shrink(file,800);let{b,u}=shot;pv.innerHTML=`<img src="${u}" alt="Meal preview" style="max-height:200px"><p id="st">Analyzing…</p>`;let ai=await window.claude?.use('sample');if(!ai||!(await ai.limits()).images)throw 0;
 let res=await ai.json('Identify each separate food in this meal photo (it may be Filipino). Reply with JSON only: [{"name":"food and estimated serving size","q":1,"kcal":0,"p":0,"c":0,"f":0}] with values per serving in kcal and grams. Return [] if there is no food.',{images:[b]});
 let items=(Array.isArray(res)?res:[]).map(x=>({name:String(x.name),q:+x.q||1,kcal:+x.kcal||0,p:+x.p||0,c:+x.c||0,f:+x.f||0}));if(!items.length){$('#st').textContent='No food recognized. Add it manually.';return}draft.push(...items);draw();$('#pv').innerHTML=`<img src="${u}" alt="Meal preview" style="max-height:200px"><p>AI estimate. Review each item below.</p>`}catch(e){pv.insertAdjacentHTML('beforeend','<p>Photo recognition isn’t available right now. Search or enter the food manually.</p>')}}
-document.addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;if(['in','up','now','out','mk','orig','go','redo'].includes(t.id)||t.dataset.sw)return;let d=t.dataset,k=key(),a=d.a;
+document.addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;if(['in','up','now','out','mk','orig','go','redo'].includes(t.id)||t.dataset.sw||t.dataset.start)return;let d=t.dataset,k=key(),a=d.a;
 if(d.go){tab=d.go;open='';draw();scrollTo(0,0);return}
 if(a==='side'){document.body.classList.toggle('s');return}
 if(a==='rest'){rest=60;tick();return}
@@ -210,6 +210,13 @@ db?.auth.onAuthStateChange((ev,session)=>setTimeout(()=>{let u=session?.user||nu
 const inner=draw;
 draw=function(){document.body.classList.toggle('gate',!user);if(user)return inner();
  $('#nav').innerHTML='';$('#app').innerHTML='<h1>PERSONAL TRAINER APP</h1><p class="m">Build Strength. Lose Fat. Become Unstoppable. <br> Built by Bryce.</p>'+(!db?'<p>Sign-in could not load. Check your connection and refresh.</p>':!checked?'<p>Loading…</p>':`<input id="em" type="email" placeholder="Email" autocomplete="email" aria-label="Email"><input id="pw" type="password" placeholder="Password (8+ characters)" aria-label="Password"><button class="p" id="in">Sign in</button><button id="up">Create account</button><p id="sync" role="status">${esc(status_)}</p>`)};
+// Upcoming sessions. On a rest day, one can be moved to today.
+const trainPage=V.Workouts;
+V.Workouts=()=>{let k=key(),rest=!active(k),next=[1,2,3,4,5,6].map(i=>add(k,i)).filter(x=>active(x)&&!full(x));
+ if(!next.length)return trainPage();
+ return (rest?'<div class="c"><h3>Today is a rest day</h3><p>Want to start now? Pick a session to move to today. That day becomes your rest day.</p>':'<details class="c"><summary>Coming up this week</summary>')+next.map(x=>`<p><b>${date(x).toLocaleDateString('en',{weekday:'long'})}:</b> ${plan(x)[0]} ${rest?`<button class="p" data-start="${x}">Do it today</button>`:''}</p>`).join('')+(rest?'</div>':'</details>')+trainPage()};
+document.addEventListener('click',e=>{let x=e.target.closest('button')?.dataset.start;if(!x)return;let k=key(),a=S.move[k]??date(k).getDay(),b=S.move[x]??date(x).getDay();
+ S.move[k]=b;S.move[x]=a;delete S.w[k];delete S.w[x];save();draw();scrollTo(0,0)});
 // Rough time to target, from the planned calorie difference.
 const home=V.Home;
 V.Home=()=>{let t=+S.p.target,now=+(S.body.filter(b=>b.weight).at(-1)?.weight||S.p.start),gap=Math.abs(now-t);
