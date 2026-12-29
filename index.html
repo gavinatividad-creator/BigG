@@ -67,7 +67,7 @@ const E={
 const list=s=>s.split('|').map(x=>x.split(':'));
 const Q=list('Wall push-ups:2 × 12–15|Knee push-ups:2 × 5–8|Pike push-up progression:2 × 5|Superman holds:2 × 15 sec|Plank:2 × 20 sec');
 const W=[['Full rest','',0,[]],['Upper Body A','Chest, shoulders, core',30,Q],['Lower Body','Legs, glutes, core',30,list('Bodyweight squats:2 × 12|Glute bridges:2 × 15|Standing calf raises:2 × 15|Supported reverse lunges:2 × 6 each leg|Dead bugs:2 × 8 each side')],['Active Recovery','Mobility',30,list('Easy walking:20 min|Mobility and stretching:10 min')],['Upper Body B','Chest, back, obliques',30,list('Incline push-ups:2 × 8–10|Knee push-ups:2 × 5–8|Prone Y raises:2 × 10|Reverse snow angels:2 × 10|Side plank:2 × 15 sec each side')],['Rest and recovery','',0,[]],['Full Body + Core','Whole body',35,list('Bodyweight squats:2 × 12|Wall push-ups:2 × 15|Glute bridges:2 × 15|Reverse crunches:2 × 10|Bird dogs:2 × 10 each side|Plank:2 × 20 sec')]];
-const plan=k=>W[S.move[k]??date(k).getDay()],log=k=>S.w[k]||(S.w[k]={d:{},skip:{},sec:0,on:0});
+const weekOf=k=>(S.progs||[]).filter(x=>x.from<=k).at(-1)?.week||W,plan=k=>S.w[k]?.plan||weekOf(k)[S.move[k]??date(k).getDay()],log=k=>S.w[k]||(S.w[k]={d:{},skip:{},sec:0,on:0});
 const full=k=>!!S.w[k]?.at,active=k=>plan(k)[3].length>0;
 const status=k=>full(k)?'done':!active(k)?'rest':k<key()&&k>=S.p.begin?'miss':'plan';
 function streaks(){let cur=0,best=0;for(let k=S.p.begin;k<=key();k=add(k,1)){if(full(k))best=Math.max(best,++cur);else if(active(k)&&k<key())cur=0}return[cur,best]}
@@ -119,7 +119,7 @@ ${ph.length?`<h2>Compare photos</h2><div class="g">${[ph[0],ph.at(-1)].map(b=>`<
 <h2>Six-month roadmap</h2><p class="m">Guides, not deadlines. Edit any line.</p>${M.map((s,i)=>{let[n,a]=s.split(':'),it=a.split('|'),c=it.filter((_,j)=>S.ms[i+'c'+j]).length;return `<details class="c"><summary>Month ${i+1}: ${n} (${c}/4)</summary><progress value="${c}" max="4"></progress>${it.map((x,j)=>`<label class="r"><input type="checkbox" data-ms="${i}c${j}" ${S.ms[i+'c'+j]?'checked':''}><input data-ms="${i}t${j}" value="${esc(S.ms[i+'t'+j]??x)}" style="width:100%"></label>`).join('')}<textarea data-ms="${i}n" placeholder="Actual achievements and notes" style="width:100%">${esc(S.ms[i+'n']||'')}</textarea></details>`}).join('')}
 <h2>Profile and targets</h2><div class="c"><div class="g">${Object.keys(p).map(x=>`<label><small>${{age:'Age',height:'Height cm',start:'Start weight kg',target:'Target kg',push:'Push-up capacity',kcal:'Daily kcal',protein:'Daily protein g',goal:'Goal',begin:'Start date'}[x]}</small><br><input data-p="${x}" value="${esc(p[x])}" type="${x==='begin'?'date':'text'}" style="width:100%"></label>`).join('')}</div><p><small>Targets only change when you change them. Check them with a doctor or dietitian, especially if you have a health condition.</small></p><button data-a="export">Export my data</button> <button data-a="wipe">Delete all data</button></div><p class="m">Saved in this browser, and in your account when signed in. ${ok?'':'Storage is blocked right now.'}</p>`}};
 function draw(){$('#nav').innerHTML='<button id="tg" data-a="side">☰</button>'+['Home','Workouts','Nutrition','Calendar','Profile'].map(x=>`<button data-go="${x}" ${x===tab?'aria-current="page"':''}>${x}</button>`).join('');$('#app').innerHTML=V[tab]();tick()}
-function check(){let k=key(),l=log(k),done=plan(k)[3].every((_,i)=>l.d[i]);if(done&&!l.at){l.at=Date.now();l.on=0;(S.hab[k]||(S.hab[k]={}))[0]=true}if(!done&&l.at){delete l.at;if(S.hab[k])S.hab[k][0]=false}}
+function check(){let k=key(),l=log(k);l.plan=plan(k);let done=plan(k)[3].every((_,i)=>l.d[i]);if(done&&!l.at){l.at=Date.now();l.on=0;(S.hab[k]||(S.hab[k]={}))[0]=true}if(!done&&l.at){delete l.at;if(S.hab[k])S.hab[k][0]=false}}
 function tick(){let l=S.w[key()],c=$('#clock');if(c){let s=(l?.sec||0);c.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,0)}let e=$('#rest');if(e)e.textContent=rest?'Rest '+rest+' s':''}
 setInterval(()=>{let l=S.w[key()];if(l?.on){l.sec++;if(l.sec%5==0)save()}if(rest)rest--;tick()},1000);
 let dl;window.claude?.use('downloads').then(x=>dl=x);
@@ -128,7 +128,7 @@ const shrink=(file,max)=>new Promise((ok,no)=>{let i=new Image;i.onload=()=>{let
 async function analyze(file){let pv=$('#pv');try{shot=await shrink(file,800);let{b,u}=shot;pv.innerHTML=`<img src="${u}" alt="Meal preview" style="max-height:200px"><p id="st">Analyzing…</p>`;let ai=await window.claude?.use('sample');if(!ai||!(await ai.limits()).images)throw 0;
 let res=await ai.json('Identify each separate food in this meal photo (it may be Filipino). Reply with JSON only: [{"name":"food and estimated serving size","q":1,"kcal":0,"p":0,"c":0,"f":0}] with values per serving in kcal and grams. Return [] if there is no food.',{images:[b]});
 let items=(Array.isArray(res)?res:[]).map(x=>({name:String(x.name),q:+x.q||1,kcal:+x.kcal||0,p:+x.p||0,c:+x.c||0,f:+x.f||0}));if(!items.length){$('#st').textContent='No food recognized. Add it manually.';return}draft.push(...items);draw();$('#pv').innerHTML=`<img src="${u}" alt="Meal preview" style="max-height:200px"><p>AI estimate. Review each item below.</p>`}catch(e){pv.insertAdjacentHTML('beforeend','<p>Photo recognition isn’t available right now. Search or enter the food manually.</p>')}}
-document.addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;if(['in','up','now','out'].includes(t.id))return;let d=t.dataset,k=key(),a=d.a;
+document.addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;if(['in','up','now','out','mk','orig'].includes(t.id)||t.dataset.sw)return;let d=t.dataset,k=key(),a=d.a;
 if(d.go){tab=d.go;open='';draw();scrollTo(0,0);return}
 if(a==='side'){document.body.classList.toggle('s');return}
 if(a==='rest'){rest=60;tick();return}
@@ -167,7 +167,7 @@ document.addEventListener('toggle',e=>{if(e.target.dataset.n&&e.target.open)open
 // Supabase sync. The publishable key is meant to be public; Row Level Security protects the data.
 const db=window.supabase?.createClient('https://qyefvuaigaviicbqapxt.supabase.co','sb_publishable_LRhO7ZEvafa1S3754a0mPQ_vhP3V7jT');
 let checked=false,user=null,ready=false,timer=null,status_='Not signed in.';
-const fresh=JSON.parse(JSON.stringify({...S,w:{},meals:[],fav:[],hab:{},body:[],ms:{},move:{},at:0,owner:null}));
+const fresh=JSON.parse(JSON.stringify({...S,progs:[],w:{},meals:[],fav:[],hab:{},body:[],ms:{},move:{},at:0,owner:null}));
 const say=t=>{status_=t;let e=$('#sync');if(e)e.textContent=t};
 const keep=()=>{try{localStorage.pdb=JSON.stringify(S)}catch(e){say('This browser’s storage is full.')}};
 async function push(){clearTimeout(timer);timer=null;if(!ready)return false;
@@ -212,5 +212,46 @@ draw=function(){document.body.classList.toggle('gate',!user);if(user)return inne
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pw')$('#in').click()});
 document.addEventListener('visibilitychange',async()=>{if(!ready)return;if(document.hidden)return timer&&push();
  let{data}=await db.from('app_data').select('data').maybeSingle();if((data?.data.at||0)>(S.at||0))pull()});
+// Program builder. l: 0 beginner, 1 intermediate. no: k knee, w wrist, b lower back, s shoulder.
+Object.assign(E,{
+'Push-ups':['push','Chest, triceps','Intermediate','Straight line from head to heels. Lower chest, press up.','Inhale down, exhale up','Sagging hips','Stop on wrist or shoulder pain'],
+'Backpack rows':['squat','Upper back, biceps','Intermediate','Hinge at the hips holding a loaded backpack. Pull it to your ribs, lower slowly.','Exhale as you pull','Rounding the back or jerking','Start light and check the straps'],
+'Arm circles':['walk','Shoulders','Easy','Arms out to the sides. Make small controlled circles, both directions.','Breathe evenly','Shrugging','Keep circles small if sore'],
+'Wall angels':['calf','Shoulders, upper back','Easy','Back to a wall. Slide your arms up and down in a comfortable range.','Exhale as you reach','Arching the lower back','Do not force arms to the wall'],
+'Towel isometric curls':['calf','Biceps','Easy','Stand on a long towel, elbows bent at your sides, and pull upward without moving.','Keep breathing','Holding breath or leaning back','Use moderate effort'],
+'Close-grip wall push-ups':['wall','Triceps','Easy','Hands close on the wall, elbows near your sides. Bend and press.','Exhale pressing','Elbows flaring','Use non-slip footing'],
+'Close-grip knee push-ups':['push','Triceps, chest','Intermediate','Hands under shoulders or closer, elbows tucked. Lower and press.','Exhale up','Hands too close for comfort','Widen hands if wrists hurt'],
+'Single-leg glute bridges':['bridge','Glutes, hamstrings','Intermediate','Bridge with one foot down and the other leg raised. Switch sides.','Exhale up','Hips tilting','Return to two legs if form breaks'],
+'Split squats':['lunge','Quads, glutes','Intermediate','Staggered stance. Lower straight down, drive up. Switch legs.','Inhale down, exhale up','Front knee collapsing inward','Hold a wall for balance'],
+'March in place':['walk','Heart, legs','Easy','March tall, swinging your arms.','Steady','Slouching','Slow down if dizzy'],
+'Step jacks':['walk','Heart, whole body','Easy','Step one foot out while raising arms, return, alternate.','Steady','Stamping','Keep it low impact']});
+const lib=a=>a.split('|').map(x=>x.split(':'));
+const A={Chest:lib('Wall push-ups:0:|Incline push-ups:0:ws|Knee push-ups:0:wsk|Push-ups:1:ws'),Back:lib('Prone Y raises:0:s|Reverse snow angels:0:s|Superman holds:0:b|Backpack rows:1:b'),Shoulders:lib('Arm circles:0:s|Wall angels:0:s|Pike push-up progression:1:ws'),Arms:lib('Towel isometric curls:0:b|Close-grip wall push-ups:0:w|Close-grip knee push-ups:1:wsk'),Core:lib('Dead bugs:0:|Bird dogs:0:wk|Plank:0:s|Reverse crunches:0:b|Side plank:1:s'),'Legs and glutes':lib('Glute bridges:0:|Bodyweight squats:0:k|Standing calf raises:0:|Supported reverse lunges:0:k|Single-leg glute bridges:1:b|Split squats:1:k'),Cardio:lib('March in place:0:|Easy walking:0:|Step jacks:0:ks')};
+const G={'Fat loss':'12–15','Build muscle':'8–12','Strength':'6–8','Endurance':'15–20','Mobility':'8–10'},HOLD=['Plank','Side plank','Superman holds','Towel isometric curls'],LOWER=['Legs and glutes','Core'];
+const pool=(area,o)=>A[area].filter(([n,l,no])=>+l<=o.level&&![...o.limits].some(c=>no.includes(c)));
+function dose(n,area,o){if(n==='Easy walking')return'20 min';if(area==='Cardio')return'2 × 45 sec';let sets=2+(o.level&&o.goal!=='Mobility'?1:0)+(o.focus.includes(area)?1:0);return sets+' × '+(HOLD.includes(n)?(o.level?'30 sec':'20 sec'):G[o.goal])}
+function build(o){let days={2:[1,4],3:[1,3,5],4:[1,2,4,6],5:[1,2,3,5,6]}[o.days],week=[...Array(7)].map(()=>['Rest and recovery','',0,[]]),seen={};
+days.forEach((d,i)=>{let type=o.days<4?'Full body':i%2?'Lower body':'Upper body';
+ let areas=type==='Lower body'?['Legs and glutes','Legs and glutes','Legs and glutes','Core']:type==='Upper body'?['Chest','Back','Shoulders','Arms','Core']:['Legs and glutes','Chest','Back','Core',i%2?'Arms':'Shoulders'];
+ for(let f of o.focus)if(type==='Full body'||(type==='Lower body')===LOWER.includes(f))areas.push(f);
+ if(o.goal==='Fat loss'||o.goal==='Endurance')areas.push('Cardio');
+ let list=[];for(let a of areas){let c=pool(a,o).filter(x=>!list.some(y=>y[0]===x[0]));if(!c.length)continue;seen[a]??=0;let n=c[seen[a]++%c.length][0];list.push([n,dose(n,a,o)])}
+ if(o.goal==='Mobility')list.push(['Mobility and stretching','10 min']);
+ week[d]=[type+': '+o.goal,o.focus.join(', ')||'Balanced',list.length*5,list]});return week}
+function setProgram(week,o){let k=key();if(full(k))S.w[k].plan=plan(k);else delete S.w[k];for(let d in S.move)if(d>=k)delete S.move[d];
+ S.progs=(S.progs||[]).filter(x=>x.from<k);S.progs.push({from:k,week,o});open='';save();draw()}
+const workouts=V.Workouts;
+V.Workouts=()=>{let o=(S.progs||[]).at(-1)?.o,q=o||{goal:'Fat loss',focus:[],level:0,days:3,limits:''},
+ sel=(id,label,opts,v)=>`<label><small>${label}</small><br><select id="${id}" style="width:100%">${opts.map(([a,b])=>`<option value="${a}" ${a==v?'selected':''}>${b}</option>`).join('')}</select></label>`,
+ box=(name,v,label,on)=>`<label class="r"><input type="checkbox" name="${name}" value="${v}" ${on?'checked':''}>${label}</label>`;
+ let form=`<details class="c"><summary>${o?'Your program: '+o.goal+'. Change it':'Build your own program'}</summary><div class="g">${sel('g','Goal',Object.keys(G).map(x=>[x,x]),q.goal)+sel('lv','Level',[[0,'Beginner'],[1,'Intermediate']],q.level)+sel('dy','Days a week',[2,3,4,5].map(x=>[x,x]),q.days)}</div><p>Focus areas (up to 2)</p><div class="g">${Object.keys(A).filter(x=>x!=='Cardio').map(x=>box('fo',x,x,q.focus.includes(x))).join('')}</div><p>Leave out moves that stress</p><div class="g">${[['k','Knees'],['w','Wrists'],['b','Lower back'],['s','Shoulders']].map(([v,l])=>box('li',v,l,q.limits.includes(v))).join('')}</div><button class="p" id="mk">Create program</button> ${o?'<button id="orig">Use original program</button>':''}<p id="pm" role="status"></p><p><small>This is a general guide, not medical advice. Get an injury or health condition checked before training. Focusing on one area does not burn fat there.</small></p></details>`;
+ let k=key(),swaps=full(k)?'':plan(k)[3].map(([n],i)=>Object.keys(A).some(a=>A[a].some(x=>x[0]===n))?`<button data-sw="${i}">Swap ${n}</button> `:'').join('');
+ return form+workouts()+(swaps?`<details class="c"><summary>Swap an exercise</summary><p><small>Changes this weekday from today on and resets today’s ticks.</small></p>${swaps}</details>`:'')};
+document.addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;
+ let all=n=>[...document.querySelectorAll(`[name=${n}]:checked`)].map(x=>x.value);
+ if(t.id==='mk'){let o={goal:$('#g').value,level:+$('#lv').value,days:+$('#dy').value,focus:all('fo'),limits:all('li').join('')};if(o.focus.length>2)return void($('#pm').textContent='Choose 2 focus areas at most.');setProgram(build(o),o)}
+ if(t.id==='orig')setProgram(W,null);
+ if(t.dataset.sw){let k=key(),i=+t.dataset.sw,last=(S.progs||[]).at(-1),o=last?.o||{goal:'Build muscle',level:0,days:3,focus:[],limits:''},day=plan(k),n=day[3][i][0],area=Object.keys(A).find(a=>A[a].some(x=>x[0]===n)),c=pool(area,o).map(x=>x[0]),at=c.indexOf(n),next=[...c.slice(at+1),...c.slice(0,at+1)].find(x=>!day[3].some(y=>y[0]===x));
+  if(!next)return alertBox('No other suitable exercise for that one.');let week=JSON.parse(JSON.stringify(weekOf(k))),d=S.move[k]??date(k).getDay();week[d][3][i]=[next,day[3][i][1]];let mv={...S.move};setProgram(week,last?.o||null);S.move=mv;save();draw()}});
 draw();
 </script>
