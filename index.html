@@ -22,7 +22,8 @@ body.gate{padding-left:0}body.gate nav{display:none}.gate main{max-width:420px;p
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const key=(d=new Date)=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,0)+'-'+String(d.getDate()).padStart(2,0),date=k=>new Date(k+'T12:00'),add=(k,n)=>{let d=date(k);d.setDate(d.getDate()+n);return key(d)};
-let S={p:{age:25,height:175,start:84,target:'74–78',push:'1–5',kcal:2000,protein:150,goal:'Lose fat while building muscle',begin:key()},w:{},meals:[],fav:[],hab:{},body:[],ms:{},move:{}},ok=true;
+let S={p:{age:'',height:'',start:'',target:'—',push:'',kcal:2000,protein:100,goal:'',begin:key()},w:{},meals:[],fav:[],hab:{},body:[],ms:{},move:{}},ok=true;
+const BLANK=JSON.stringify(S.p);
 try{let x=localStorage.pdb;if(x)S=Object.assign(S,JSON.parse(x))}catch(e){ok=false}
 function save(){try{localStorage.pdb=JSON.stringify(S)}catch(e){ok=false;alertBox('Could not save. Storage is full or blocked; export your data in Profile.')}}
 function alertBox(t){$('#app').insertAdjacentHTML('afterbegin','<div class="c" role="alert">'+t+'</div>');scrollTo(0,0)}
@@ -117,7 +118,7 @@ return `<h1>Progress</h1><div class="c"><h3>Check-in</h3><div class="g">${['weig
 ${S.body.map((b,i)=>`<div class="c">${b.date}: ${['weight','waist','chest','arm','thigh','reps'].filter(x=>b[x]).map(x=>x+' '+b[x]).join(', ')} <button data-bd="${i}">Delete</button></div>`).join('')}
 ${ph.length?`<h2>Compare photos</h2><div class="g">${[ph[0],ph.at(-1)].map(b=>`<figure style="margin:0"><img src="${b.photo}" alt="Progress ${b.date}"><figcaption><select data-cmp>${ph.map(x=>`<option value="${S.body.indexOf(x)}" ${x===b?'selected':''}>${x.date}</option>`)}</select></figcaption></figure>`).join('')}</div>`:''}
 <h2>Six-month roadmap</h2><p class="m">Guides, not deadlines. Edit any line.</p>${M.map((s,i)=>{let[n,a]=s.split(':'),it=a.split('|'),c=it.filter((_,j)=>S.ms[i+'c'+j]).length;return `<details class="c"><summary>Month ${i+1}: ${n} (${c}/4)</summary><progress value="${c}" max="4"></progress>${it.map((x,j)=>`<label class="r"><input type="checkbox" data-ms="${i}c${j}" ${S.ms[i+'c'+j]?'checked':''}><input data-ms="${i}t${j}" value="${esc(S.ms[i+'t'+j]??x)}" style="width:100%"></label>`).join('')}<textarea data-ms="${i}n" placeholder="Actual achievements and notes" style="width:100%">${esc(S.ms[i+'n']||'')}</textarea></details>`}).join('')}
-<h2>Profile and targets</h2><div class="c"><div class="g">${Object.keys(p).map(x=>`<label><small>${{age:'Age',height:'Height cm',start:'Start weight kg',target:'Target kg',push:'Push-up capacity',kcal:'Daily kcal',protein:'Daily protein g',goal:'Goal',begin:'Start date'}[x]}</small><br><input data-p="${x}" value="${esc(p[x])}" type="${x==='begin'?'date':'text'}" style="width:100%"></label>`).join('')}</div><p><small>Targets only change when you change them. Check them with a doctor or dietitian, especially if you have a health condition.</small></p><button data-a="export">Export my data</button> <button data-a="wipe">Delete all data</button></div><p class="m">Saved in this browser, and in your account when signed in. ${ok?'':'Storage is blocked right now.'}</p>`}};
+<h2>Profile and targets</h2><div class="c"><div class="g">${Object.keys(p).map(x=>`<label><small>${{age:'Age',height:'Height cm',start:'Start weight kg',target:'Target kg',push:'Push-up capacity',kcal:'Daily kcal',protein:'Daily protein g',goal:'Goal',begin:'Start date'}[x]}</small><br><input data-p="${x}" value="${esc(p[x])}" type="${x==='begin'?'date':'text'}" style="width:100%"></label>`).join('')}</div><p><small>Targets only change when you change them. Check them with a doctor or dietitian, especially if you have a health condition.</small></p><button id="redo">Redo setup</button> <button data-a="export">Export my data</button> <button data-a="wipe">Delete all data</button></div><p class="m">Saved in this browser, and in your account when signed in. ${ok?'':'Storage is blocked right now.'}</p>`}};
 function draw(){$('#nav').innerHTML='<button id="tg" data-a="side">☰</button>'+['Home','Workouts','Nutrition','Calendar','Profile'].map(x=>`<button data-go="${x}" ${x===tab?'aria-current="page"':''}>${x}</button>`).join('');$('#app').innerHTML=V[tab]();tick()}
 function check(){let k=key(),l=log(k);l.plan=plan(k);let done=plan(k)[3].every((_,i)=>l.d[i]);if(done&&!l.at){l.at=Date.now();l.on=0;(S.hab[k]||(S.hab[k]={}))[0]=true}if(!done&&l.at){delete l.at;if(S.hab[k])S.hab[k][0]=false}}
 function tick(){let l=S.w[key()],c=$('#clock');if(c){let s=(l?.sec||0);c.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,0)}let e=$('#rest');if(e)e.textContent=rest?'Rest '+rest+' s':''}
@@ -128,7 +129,7 @@ const shrink=(file,max)=>new Promise((ok,no)=>{let i=new Image;i.onload=()=>{let
 async function analyze(file){let pv=$('#pv');try{shot=await shrink(file,800);let{b,u}=shot;pv.innerHTML=`<img src="${u}" alt="Meal preview" style="max-height:200px"><p id="st">Analyzing…</p>`;let ai=await window.claude?.use('sample');if(!ai||!(await ai.limits()).images)throw 0;
 let res=await ai.json('Identify each separate food in this meal photo (it may be Filipino). Reply with JSON only: [{"name":"food and estimated serving size","q":1,"kcal":0,"p":0,"c":0,"f":0}] with values per serving in kcal and grams. Return [] if there is no food.',{images:[b]});
 let items=(Array.isArray(res)?res:[]).map(x=>({name:String(x.name),q:+x.q||1,kcal:+x.kcal||0,p:+x.p||0,c:+x.c||0,f:+x.f||0}));if(!items.length){$('#st').textContent='No food recognized. Add it manually.';return}draft.push(...items);draw();$('#pv').innerHTML=`<img src="${u}" alt="Meal preview" style="max-height:200px"><p>AI estimate. Review each item below.</p>`}catch(e){pv.insertAdjacentHTML('beforeend','<p>Photo recognition isn’t available right now. Search or enter the food manually.</p>')}}
-document.addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;if(['in','up','now','out','mk','orig'].includes(t.id)||t.dataset.sw)return;let d=t.dataset,k=key(),a=d.a;
+document.addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;if(['in','up','now','out','mk','orig','go','redo'].includes(t.id)||t.dataset.sw)return;let d=t.dataset,k=key(),a=d.a;
 if(d.go){tab=d.go;open='';draw();scrollTo(0,0);return}
 if(a==='side'){document.body.classList.toggle('s');return}
 if(a==='rest'){rest=60;tick();return}
@@ -167,7 +168,7 @@ document.addEventListener('toggle',e=>{if(e.target.dataset.n&&e.target.open)open
 // Supabase sync. The publishable key is meant to be public; Row Level Security protects the data.
 const db=window.supabase?.createClient('https://qyefvuaigaviicbqapxt.supabase.co','sb_publishable_LRhO7ZEvafa1S3754a0mPQ_vhP3V7jT');
 let checked=false,user=null,ready=false,timer=null,status_='Not signed in.';
-const fresh=JSON.parse(JSON.stringify({...S,progs:[],w:{},meals:[],fav:[],hab:{},body:[],ms:{},move:{},at:0,owner:null}));
+const fresh=JSON.parse(JSON.stringify({...S,p:JSON.parse(BLANK),done:false,redo:false,progs:[],w:{},meals:[],fav:[],hab:{},body:[],ms:{},move:{},at:0,owner:null}));
 const say=t=>{status_=t;let e=$('#sync');if(e)e.textContent=t};
 const keep=()=>{try{localStorage.pdb=JSON.stringify(S)}catch(e){say('This browser’s storage is full.')}};
 async function push(){clearTimeout(timer);timer=null;if(!ready)return false;
@@ -209,6 +210,32 @@ db?.auth.onAuthStateChange((ev,session)=>setTimeout(()=>{let u=session?.user||nu
 const inner=draw;
 draw=function(){document.body.classList.toggle('gate',!user);if(user)return inner();
  $('#nav').innerHTML='';$('#app').innerHTML='<h1>PERSONAL TRAINER APP</h1><p class="m">Build Strength. Lose Fat. Become Unstoppable. <br> Built by Bryce.</p>'+(!db?'<p>Sign-in could not load. Check your connection and refresh.</p>':!checked?'<p>Loading…</p>':`<input id="em" type="email" placeholder="Email" autocomplete="email" aria-label="Email"><input id="pw" type="password" placeholder="Password (8+ characters)" aria-label="Password"><button class="p" id="in">Sign in</button><button id="up">Create account</button><p id="sync" role="status">${esc(status_)}</p>`)};
+// First-time setup: each account enters its own details before using the app.
+const needs=()=>S.redo||(!S.done&&!S.meals.length&&!S.body.length&&!(S.progs||[]).length&&!Object.values(S.w).some(l=>Object.keys(l.d).length));
+const appDraw=draw;
+draw=function(){if(!user||!needs())return appDraw();
+ document.body.classList.add('gate');$('#nav').innerHTML='';
+ if(!ready)return void($('#app').innerHTML=`<h2>Loading your data…</h2><p id="sync" role="status">${esc(status_)}</p><button id="now">Try again</button><button id="out">Sign out</button>`);
+ const num=(id,l,min,max)=>`<label>${l}<input id="${id}" type="number" min="${min}" max="${max}" step="any" style="width:100%"></label>`,sel=(id,l,o)=>`<label>${l}<br><select id="${id}" style="width:100%;margin-bottom:10px">${o.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>`,box=(n,v,l)=>`<label class="r"><input type="checkbox" name="${n}" value="${v}">${l}</label>`;
+ $('#app').innerHTML='<h2>Set up your program</h2>'+num('s_age','Age (18 or older)',18,90)+sel('s_sex','Sex (used for the calorie estimate)',[['','Choose'],['f','Female'],['m','Male']])+num('s_h','Height in cm',120,230)+num('s_w','Weight in kg',35,300)+num('s_t','Target weight in kg (optional)',35,300)+num('s_push','Knee or full push-ups you can do in a row',0,200)+sel('s_act','Daily activity outside workouts',[[1.2,'Mostly sitting'],[1.375,'Lightly active'],[1.55,'Very active']])+sel('s_goal','Goal',Object.keys(G).map(x=>[x,x]))+sel('s_days','Training days a week',[[3,3],[2,2],[4,4],[5,5]])+'<p>Focus areas (up to 2)</p>'+Object.keys(A).filter(x=>x!=='Cardio').map(x=>box('sfo',x,x)).join('')+'<p>Leave out moves that stress</p>'+[['k','Knees'],['w','Wrists'],['b','Lower back'],['s','Shoulders']].map(([v,l])=>box('sli',v,l)).join('')+'<p>Health</p>'+box('care',1,'I’m pregnant or breastfeeding, have a medical condition, or have had an eating disorder')+'<p><small>Results are general estimates, not medical advice.</small></p><button class="p" id="go">Create my program</button><button id="out">Sign out</button><p id="sync" role="status"></p>'};
+document.addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;
+ if(t.id==='redo'){S.redo=true;save();draw();scrollTo(0,0)}
+ if(t.id!=='go')return;
+ let v=id=>+$('#'+id).value,all=n=>[...document.querySelectorAll(`[name=${n}]:checked`)].map(x=>x.value);
+ let age=v('s_age'),h=v('s_h'),w=v('s_w'),goal_w=v('s_t'),sex=$('#s_sex').value,goal=$('#s_goal').value,push=$('#s_push').value,focus=all('sfo'),care=all('care').length,m2=(h/100)**2;
+ if(!(age>=18&&age<=90))return say('This app is for adults aged 18 to 90.');
+ if(!sex||!(h>=120&&h<=230)||!(w>=35&&w<=300)||push===''||+push<0)return say('Fill in your sex, height, weight and push-ups with realistic values.');
+ if(goal_w&&goal_w/m2<18.5)return say('That target is below a healthy weight for your height. Choose a higher one or leave it blank.');
+ if(focus.length>2)return say('Choose 2 focus areas at most.');
+ let burn=(10*w+6.25*h-5*age+(sex==='m'?5:-161))*v('s_act'),kcal=burn;
+ if(goal==='Fat loss'&&!care&&w/m2>=18.5)kcal=burn-Math.min(500,burn*.2);
+ if(goal==='Build muscle'&&!care)kcal=burn+200;
+ kcal=Math.max(Math.round(kcal/50)*50,sex==='m'?1500:1200);
+ Object.assign(S.p,{age,height:h,start:w,target:goal_w||'—',push,kcal,protein:Math.round(Math.min(w,25*m2)*(care?1:1.6)/5)*5,goal,begin:S.done?S.p.begin:key()});
+ S.done=true;S.redo=false;tab='Home';
+ let o={goal,level:+push>=10?1:0,days:v('s_days'),focus,limits:all('sli').join('')};
+ setProgram(build(o),o);scrollTo(0,0);
+ if(care)alertBox('Please check your targets and program with a doctor or dietitian before starting. No calorie deficit was applied.')});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pw')$('#in').click()});
 document.addEventListener('visibilitychange',async()=>{if(!ready)return;if(document.hidden)return timer&&push();
  let{data}=await db.from('app_data').select('data').maybeSingle();if((data?.data.at||0)>(S.at||0))pull()});
