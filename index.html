@@ -210,6 +210,11 @@ db?.auth.onAuthStateChange((ev,session)=>setTimeout(()=>{let u=session?.user||nu
 const inner=draw;
 draw=function(){document.body.classList.toggle('gate',!user);if(user)return inner();
  $('#nav').innerHTML='';$('#app').innerHTML='<h1>PERSONAL TRAINER APP</h1><p class="m">Build Strength. Lose Fat. Become Unstoppable. <br> Built by Bryce.</p>'+(!db?'<p>Sign-in could not load. Check your connection and refresh.</p>':!checked?'<p>Loading…</p>':`<input id="em" type="email" placeholder="Email" autocomplete="email" aria-label="Email"><input id="pw" type="password" placeholder="Password (8+ characters)" aria-label="Password"><button class="p" id="in">Sign in</button><button id="up">Create account</button><p id="sync" role="status">${esc(status_)}</p>`)};
+// Rough time to target, from the planned calorie difference.
+const home=V.Home;
+V.Home=()=>{let t=+S.p.target,now=+(S.body.filter(b=>b.weight).at(-1)?.weight||S.p.start),gap=Math.abs(now-t);
+ if(!t||!S.rate||gap<.5||(t<+S.p.start)!==(now>t))return home();
+ return `<div class="c"><b>${gap.toFixed(1)} kg to your ${t} kg target.</b> Roughly ${Math.ceil(gap/S.rate)} weeks at the planned pace. This is an estimate, and real progress varies.</div>`+home()};
 // First-time setup: each account enters its own details before using the app.
 const needs=()=>S.redo||(!S.done&&!S.meals.length&&!S.body.length&&!(S.progs||[]).length&&!Object.values(S.w).some(l=>Object.keys(l.d).length));
 const appDraw=draw;
@@ -217,22 +222,23 @@ draw=function(){if(!user||!needs())return appDraw();
  document.body.classList.add('gate');$('#nav').innerHTML='';
  if(!ready)return void($('#app').innerHTML=`<h2>Loading your data…</h2><p id="sync" role="status">${esc(status_)}</p><button id="now">Try again</button><button id="out">Sign out</button>`);
  const num=(id,l,min,max)=>`<label>${l}<input id="${id}" type="number" min="${min}" max="${max}" step="any" style="width:100%"></label>`,sel=(id,l,o)=>`<label>${l}<br><select id="${id}" style="width:100%;margin-bottom:10px">${o.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>`,box=(n,v,l)=>`<label class="r"><input type="checkbox" name="${n}" value="${v}">${l}</label>`;
- $('#app').innerHTML='<h2>Set up your program</h2>'+num('s_age','Age (18 or older)',18,90)+sel('s_sex','Sex (used for the calorie estimate)',[['','Choose'],['f','Female'],['m','Male']])+num('s_h','Height in cm',120,230)+num('s_w','Weight in kg',35,300)+num('s_t','Target weight in kg (optional)',35,300)+num('s_push','Knee or full push-ups you can do in a row',0,200)+sel('s_act','Daily activity outside workouts',[[1.2,'Mostly sitting'],[1.375,'Lightly active'],[1.55,'Very active']])+sel('s_goal','Goal',Object.keys(G).map(x=>[x,x]))+sel('s_days','Training days a week',[[3,3],[2,2],[4,4],[5,5]])+'<p>Focus areas (up to 2)</p>'+Object.keys(A).filter(x=>x!=='Cardio').map(x=>box('sfo',x,x)).join('')+'<p>Leave out moves that stress</p>'+[['k','Knees'],['w','Wrists'],['b','Lower back'],['s','Shoulders']].map(([v,l])=>box('sli',v,l)).join('')+'<p>Health</p>'+box('care',1,'I’m pregnant or breastfeeding, have a medical condition, or have had an eating disorder')+'<p><small>Results are general estimates, not medical advice.</small></p><button class="p" id="go">Create my program</button><button id="out">Sign out</button><p id="sync" role="status"></p>'};
+ $('#app').innerHTML='<h2>Set up your program</h2>'+num('s_age','Age (18 or older)',18,90)+sel('s_sex','Sex (used for the calorie estimate)',[['','Choose'],['f','Female'],['m','Male']])+num('s_h','Height in cm',120,230)+num('s_w','Weight in kg',35,300)+num('s_t','Target weight in kg (optional)',35,300)+num('s_push','Knee or full push-ups you can do in a row',0,200)+sel('s_act','Daily activity outside workouts',[[1.2,'Mostly sitting'],[1.375,'Lightly active'],[1.55,'Very active']])+sel('s_goal','Goal',[['auto','Match my target weight'],...Object.keys(G).map(x=>[x,x])])+sel('s_days','Training days a week',[[3,3],[2,2],[4,4],[5,5]])+'<p>Focus areas (up to 2)</p>'+Object.keys(A).filter(x=>x!=='Cardio').map(x=>box('sfo',x,x)).join('')+'<p>Leave out moves that stress</p>'+[['k','Knees'],['w','Wrists'],['b','Lower back'],['s','Shoulders']].map(([v,l])=>box('sli',v,l)).join('')+'<p>Health</p>'+box('care',1,'I’m pregnant or breastfeeding, have a medical condition, or have had an eating disorder')+'<p><small>Results are general estimates, not medical advice.</small></p><p id="sync" role="alert" style="color:#ffb347;font-weight:600"></p><button class="p" id="go">Create my program</button><button id="out">Sign out</button>'};
 document.addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;
  if(t.id==='redo'){S.redo=true;save();draw();scrollTo(0,0)}
  if(t.id!=='go')return;
+ const fail=m=>{say(m);$('#sync').scrollIntoView?.({block:'center'})};
  let v=id=>+$('#'+id).value,all=n=>[...document.querySelectorAll(`[name=${n}]:checked`)].map(x=>x.value);
- let age=v('s_age'),h=v('s_h'),w=v('s_w'),goal_w=v('s_t'),sex=$('#s_sex').value,goal=$('#s_goal').value,push=$('#s_push').value,focus=all('sfo'),care=all('care').length,m2=(h/100)**2;
- if(!(age>=18&&age<=90))return say('This app is for adults aged 18 to 90.');
- if(!sex||!(h>=120&&h<=230)||!(w>=35&&w<=300)||push===''||+push<0)return say('Fill in your sex, height, weight and push-ups with realistic values.');
- if(goal_w&&goal_w/m2<18.5)return say('That target is below a healthy weight for your height. Choose a higher one or leave it blank.');
- if(focus.length>2)return say('Choose 2 focus areas at most.');
+ let age=v('s_age'),h=v('s_h'),w=v('s_w'),goal_w=v('s_t'),sex=$('#s_sex').value,pick=$('#s_goal').value,goal=pick!=='auto'?pick:!goal_w||Math.abs(goal_w-w)<2?'Strength':goal_w<w?'Fat loss':'Build muscle',push=$('#s_push').value,focus=all('sfo'),care=all('care').length,m2=(h/100)**2;
+ if(!(age>=18&&age<=90))return fail('This app is for adults aged 18 to 90.');
+ if(!sex||!(h>=120&&h<=230)||!(w>=35&&w<=300)||push===''||+push<0)return fail('Fill in your sex, height, weight and push-ups with realistic values.');
+ if(goal_w&&goal_w/m2<18.5)return fail('That target is below a healthy weight for your height. Choose a higher one or leave it blank.');
+ if(focus.length>2)return fail('Choose 2 focus areas at most.');
  let burn=(10*w+6.25*h-5*age+(sex==='m'?5:-161))*v('s_act'),kcal=burn;
  if(goal==='Fat loss'&&!care&&w/m2>=18.5)kcal=burn-Math.min(500,burn*.2);
  if(goal==='Build muscle'&&!care)kcal=burn+200;
  kcal=Math.max(Math.round(kcal/50)*50,sex==='m'?1500:1200);
  Object.assign(S.p,{age,height:h,start:w,target:goal_w||'—',push,kcal,protein:Math.round(Math.min(w,25*m2)*(care?1:1.6)/5)*5,goal,begin:S.done?S.p.begin:key()});
- S.done=true;S.redo=false;tab='Home';
+ S.rate=goal_w<w?(burn-kcal)*7/7700:goal_w>w&&!care?.15:0;S.done=true;S.redo=false;tab='Home';
  let o={goal,level:+push>=10?1:0,days:v('s_days'),focus,limits:all('sli').join('')};
  setProgram(build(o),o);scrollTo(0,0);
  if(care)alertBox('Please check your targets and program with a doctor or dietitian before starting. No calorie deficit was applied.')});
