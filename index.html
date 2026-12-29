@@ -17,6 +17,7 @@ svg.f{width:130px;height:110px;stroke:var(--a);stroke-width:5;fill:none;stroke-l
 img{max-width:100%;border-radius:8px}.big{font-size:60px;color:var(--a);animation:pop .7s}@keyframes pop{from{transform:scale(.3)}}
 </style>
 <nav id="nav"></nav><main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const key=(d=new Date)=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,0)+'-'+String(d.getDate()).padStart(2,0),date=k=>new Date(k+'T12:00'),add=(k,n)=>{let d=date(k);d.setDate(d.getDate()+n);return key(d)};
@@ -115,7 +116,7 @@ return `<h1>Progress</h1><div class="c"><h3>Check-in</h3><div class="g">${['weig
 ${S.body.map((b,i)=>`<div class="c">${b.date}: ${['weight','waist','chest','arm','thigh','reps'].filter(x=>b[x]).map(x=>x+' '+b[x]).join(', ')} <button data-bd="${i}">Delete</button></div>`).join('')}
 ${ph.length?`<h2>Compare photos</h2><div class="g">${[ph[0],ph.at(-1)].map(b=>`<figure style="margin:0"><img src="${b.photo}" alt="Progress ${b.date}"><figcaption><select data-cmp>${ph.map(x=>`<option value="${S.body.indexOf(x)}" ${x===b?'selected':''}>${x.date}</option>`)}</select></figcaption></figure>`).join('')}</div>`:''}
 <h2>Six-month roadmap</h2><p class="m">Guides, not deadlines. Edit any line.</p>${M.map((s,i)=>{let[n,a]=s.split(':'),it=a.split('|'),c=it.filter((_,j)=>S.ms[i+'c'+j]).length;return `<details class="c"><summary>Month ${i+1}: ${n} (${c}/4)</summary><progress value="${c}" max="4"></progress>${it.map((x,j)=>`<label class="r"><input type="checkbox" data-ms="${i}c${j}" ${S.ms[i+'c'+j]?'checked':''}><input data-ms="${i}t${j}" value="${esc(S.ms[i+'t'+j]??x)}" style="width:100%"></label>`).join('')}<textarea data-ms="${i}n" placeholder="Actual achievements and notes" style="width:100%">${esc(S.ms[i+'n']||'')}</textarea></details>`}).join('')}
-<h2>Profile and targets</h2><div class="c"><div class="g">${Object.keys(p).map(x=>`<label><small>${{age:'Age',height:'Height cm',start:'Start weight kg',target:'Target kg',push:'Push-up capacity',kcal:'Daily kcal',protein:'Daily protein g',goal:'Goal',begin:'Start date'}[x]}</small><br><input data-p="${x}" value="${esc(p[x])}" type="${x==='begin'?'date':'text'}" style="width:100%"></label>`).join('')}</div><p><small>Targets only change when you change them. Check them with a doctor or dietitian, especially if you have a health condition.</small></p><button data-a="export">Export my data</button> <button data-a="wipe">Delete all data</button></div><p class="m">Saved in this browser only. ${ok?'':'Storage is blocked right now.'}</p>`}};
+<h2>Profile and targets</h2><div class="c"><div class="g">${Object.keys(p).map(x=>`<label><small>${{age:'Age',height:'Height cm',start:'Start weight kg',target:'Target kg',push:'Push-up capacity',kcal:'Daily kcal',protein:'Daily protein g',goal:'Goal',begin:'Start date'}[x]}</small><br><input data-p="${x}" value="${esc(p[x])}" type="${x==='begin'?'date':'text'}" style="width:100%"></label>`).join('')}</div><p><small>Targets only change when you change them. Check them with a doctor or dietitian, especially if you have a health condition.</small></p><button data-a="export">Export my data</button> <button data-a="wipe">Delete all data</button></div><p class="m">Saved in this browser, and in your account when signed in. ${ok?'':'Storage is blocked right now.'}</p>`}};
 function draw(){$('#nav').innerHTML='<button id="tg" data-a="side">☰</button>'+['Home','Workouts','Nutrition','Calendar','Profile'].map(x=>`<button data-go="${x}" ${x===tab?'aria-current="page"':''}>${x}</button>`).join('');$('#app').innerHTML=V[tab]();tick()}
 function check(){let k=key(),l=log(k),done=plan(k)[3].every((_,i)=>l.d[i]);if(done&&!l.at){l.at=Date.now();l.on=0;(S.hab[k]||(S.hab[k]={}))[0]=true}if(!done&&l.at){delete l.at;if(S.hab[k])S.hab[k][0]=false}}
 function tick(){let l=S.w[key()],c=$('#clock');if(c){let s=(l?.sec||0);c.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,0)}let e=$('#rest');if(e)e.textContent=rest?'Rest '+rest+' s':''}
@@ -131,7 +132,7 @@ if(d.go){tab=d.go;open='';draw();scrollTo(0,0);return}
 if(a==='side'){document.body.classList.toggle('s');return}
 if(a==='rest'){rest=60;tick();return}
 if(a==='pause'){let l=log(k);l.on=l.on?0:1}
-if(a==='reset'||a==='wipe'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Tap again to confirm';return}if(a==='reset'){delete S.w[k];if(S.hab[k])S.hab[k][0]=false}else{try{localStorage.removeItem('pdb')}catch(e){}location.reload();return}}
+if(a==='reset'||a==='wipe'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Tap again to confirm';return}if(a==='reset'){delete S.w[k];if(S.hab[k])S.hab[k][0]=false}else{wipe();return}}
 if(d.rep){delete log(k).d[d.rep];delete log(k).skip[d.rep];check();rest=60}
 if(a==='manual')draft.push({name:$('#find').value,q:1,kcal:0,p:0,c:0,f:0});
 if(d.drop)draft.splice(d.drop,1);
@@ -162,5 +163,42 @@ else if('cmp' in d){t.closest('figure').querySelector('img').src=S.body[v].photo
 else return;
 save();draw()});
 document.addEventListener('toggle',e=>{if(e.target.dataset.n&&e.target.open)open=e.target.dataset.n},true);
+// Supabase sync. The publishable key is meant to be public; Row Level Security protects the data.
+const db=window.supabase?.createClient('https://qyefvuaigaviicbqapxt.supabase.co','sb_publishable_LRhO7ZEvafa1S3754a0mPQ_vhP3V7jT');
+let user=null,ready=false,timer=null,status_='Not signed in.';
+const fresh=JSON.parse(JSON.stringify({...S,w:{},meals:[],fav:[],hab:{},body:[],ms:{},move:{},at:0,owner:null}));
+const say=t=>{status_=t;let e=$('#sync');if(e)e.textContent=t};
+const keep=()=>{try{localStorage.pdb=JSON.stringify(S)}catch(e){say('This browser’s storage is full.')}};
+async function push(){clearTimeout(timer);timer=null;if(!ready)return false;
+ let{error}=await db.from('app_data').upsert({user_id:user.id,data:S,updated_at:new Date().toISOString()});
+ say(error?'Cloud save failed: '+error.message:'Saved to cloud at '+new Date().toLocaleTimeString());return !error}
+const localSave=save;
+save=function(){S.at=Date.now();localSave();if(ready&&!timer)timer=setTimeout(push,2000)};
+async function pull(){ready=false;say('Syncing…');
+ let{data,error}=await db.from('app_data').select('data').maybeSingle();
+ if(error)return say('Could not load cloud data: '+error.message);
+ let c=data?.data,mine=S.owner===user.id;
+ if(c&&!(mine&&(S.at||0)>(c.at||0))){
+  if(!S.owner&&S.at)try{localStorage.pdb_backup=JSON.stringify(S)}catch(e){}
+  S={...fresh,...c,owner:user.id};keep();ready=true;say('Loaded your cloud data.')}
+ else{if(!c&&S.owner&&!mine)S=JSON.parse(JSON.stringify(fresh));S.owner=user.id;keep();ready=true;await push()}
+ draw()}
+async function wipe(){if(user){let{error}=await db.from('app_data').delete().eq('user_id',user.id);if(error)return alertBox('Could not delete cloud data. Nothing was removed.')}
+ ready=false;clearTimeout(timer);try{localStorage.removeItem('pdb');localStorage.removeItem('pdb_backup')}catch(e){}location.reload()}
+const profile=V.Profile;
+V.Profile=()=>'<div class="c"><h3>Account</h3>'+(!db?'<p>Sign-in could not load. Check your connection and refresh.</p>':user?`<p>${esc(user.email)}</p><button id="now">Sync now</button> <button id="out">Sign out</button>`:'<p><input id="em" type="email" placeholder="Email" autocomplete="email" aria-label="Email"> <input id="pw" type="password" placeholder="Password (8+ characters)" aria-label="Password"></p><button class="p" id="in">Sign in</button> <button id="up">Create account</button>')+`<p id="sync" role="status">${esc(status_)}</p><label class="btn">Import data file<input type="file" id="imp" accept=".json,application/json" hidden></label></div>`+profile();
+document.addEventListener('click',async e=>{let id=e.target.id;
+ if(id==='in'||id==='up'){let email=$('#em').value.trim(),password=$('#pw').value;if(!email||password.length<8)return say('Enter your email and a password of 8 or more characters.');
+  say('Please wait…');let{data,error}=id==='in'?await db.auth.signInWithPassword({email,password}):await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin}});
+  if(error)say(error.message);else if(!data.session)say('Check your email to confirm your account, then sign in.')}
+ if(id==='now'){if(ready)await push();await pull()}
+ if(id==='out'){if(!await push())return say('Not signed out: your latest changes aren’t saved to the cloud yet. Try Sync now.');
+  ready=false;await db.auth.signOut();try{localStorage.removeItem('pdb')}catch(x){}location.reload()}});
+document.addEventListener('change',async e=>{if(e.target.id!=='imp'||!e.target.files[0])return;
+ try{let x=JSON.parse(await e.target.files[0].text());if(!x.p||!Array.isArray(x.meals)||!Array.isArray(x.body))throw 0;
+  S={...fresh,...x,owner:user?.id||null};save();draw();alertBox('Data imported. It replaced the records that were here.')}catch(err){alertBox('That isn’t a Project Daddy Body data file.')}});
+db?.auth.onAuthStateChange((ev,session)=>setTimeout(()=>{let u=session?.user||null;if(u?.id===user?.id)return;user=u;ready=false;if(u){draw();pull()}else{say('Not signed in.');draw()}}));
+document.addEventListener('visibilitychange',async()=>{if(!ready)return;if(document.hidden)return timer&&push();
+ let{data}=await db.from('app_data').select('data').maybeSingle();if((data?.data.at||0)>(S.at||0))pull()});
 draw();
 </script>
