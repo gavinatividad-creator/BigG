@@ -127,7 +127,7 @@ const shrink=(file,max)=>new Promise((ok,no)=>{let i=new Image;i.onload=()=>{let
 async function analyze(file){let pv=$('#pv');try{shot=await shrink(file,800);let{b,u}=shot;pv.innerHTML=`<img src="${u}" alt="Meal preview" style="max-height:200px"><p id="st">Analyzing…</p>`;let ai=await window.claude?.use('sample');if(!ai||!(await ai.limits()).images)throw 0;
 let res=await ai.json('Identify each separate food in this meal photo (it may be Filipino). Reply with JSON only: [{"name":"food and estimated serving size","q":1,"kcal":0,"p":0,"c":0,"f":0}] with values per serving in kcal and grams. Return [] if there is no food.',{images:[b]});
 let items=(Array.isArray(res)?res:[]).map(x=>({name:String(x.name),q:+x.q||1,kcal:+x.kcal||0,p:+x.p||0,c:+x.c||0,f:+x.f||0}));if(!items.length){$('#st').textContent='No food recognized. Add it manually.';return}draft.push(...items);draw();$('#pv').innerHTML=`<img src="${u}" alt="Meal preview" style="max-height:200px"><p>AI estimate. Review each item below.</p>`}catch(e){pv.insertAdjacentHTML('beforeend','<p>Photo recognition isn’t available right now. Search or enter the food manually.</p>')}}
-document.addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;let d=t.dataset,k=key(),a=d.a;
+document.addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;if(['in','up','now','out'].includes(t.id))return;let d=t.dataset,k=key(),a=d.a;
 if(d.go){tab=d.go;open='';draw();scrollTo(0,0);return}
 if(a==='side'){document.body.classList.toggle('s');return}
 if(a==='rest'){rest=60;tick();return}
