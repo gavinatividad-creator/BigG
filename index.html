@@ -72,7 +72,7 @@ const status=k=>full(k)?'done':!active(k)?'rest':k<key()&&k>=S.p.begin?'miss':'p
 function streaks(){let cur=0,best=0;for(let k=S.p.begin;k<=key();k=add(k,1)){if(full(k))best=Math.max(best,++cur);else if(active(k)&&k<key())cur=0}return[cur,best]}
 const totals=k=>S.meals.filter(m=>m.date===k).reduce((t,m)=>{for(let x of['kcal','p','c','f'])t[x]+=m[x]*m.q;return t},{kcal:0,p:0,c:0,f:0});
 const r=Math.round,stat=(l,v,n,max)=>`<div class="c"><small>${l}</small><div class="n">${v}</div>${max?`<progress value="${n}" max="${max}" aria-label="${l}"></progress>`:''}</div>`;
-let tab='Home',sel=key(),month=key().slice(0,7),draft=[],meal='Breakfast',open='',rest=0;
+let tab='Home',sel=key(),month=key().slice(0,7),draft=[],shot=null,meal='Breakfast',open='',rest=0;
 const H=['Workout or recovery session','Stay close to calorie target','Reach protein target','Drink about 2–3 L water','Sleep 7–9 hours','Daily movement goal','Record meals','Update progress (measurement day)'];
 const habits=k=>'<div class="c">'+H.map((h,i)=>`<label class="r"><input type="checkbox" data-h="${i}" data-k="${k}" ${S.hab[k]?.[i]?'checked':''}>${h}</label>`).join('')+'</div>';
 const hc=(k)=>Object.values(S.hab[k]||{}).filter(Boolean).length;
@@ -100,10 +100,10 @@ V.db=[...list(foods).map(a=>({name:a[0],kcal:+a[1],p:+a[2],c:+a[3],f:+a[4]})),..
 return `<h1>Food diary</h1><input type="date" id="day" value="${sel}" aria-label="Diary date">
 <div class="g">${stat('kcal of '+p.kcal,r(t.kcal),t.kcal,p.kcal)+stat('Remaining',r(p.kcal-t.kcal))+stat(`Protein of ${p.protein} g`,r(t.p),t.p,p.protein)+stat('Carbs g',r(t.c))+stat('Fat g',r(t.f))}</div>
 <h2>Add food</h2><div class="c"><select id="meal">${['Breakfast','Lunch','Dinner','Snacks'].map(x=>`<option ${x===meal?'selected':''}>${x}</option>`).join('')}</select>
-<p><label class="btn">Take photo<input type="file" accept="image/*" capture="environment" data-photo hidden></label> <label class="btn">Upload<input type="file" accept="image/*" data-photo hidden></label></p><div id="pv"></div>
+<p><label class="btn">Take photo<input type="file" accept="image/*" capture="environment" data-photo hidden></label> <label class="btn">Upload<input type="file" accept="image/*" data-photo hidden></label></p><div id="pv">${shot?`<img src="${shot.u}" alt="Meal preview" style="max-height:200px">`:''}</div>
 <input list="foods" id="find" placeholder="Search foods" aria-label="Search foods"><datalist id="foods">${V.db.map(f=>`<option value="${esc(f.name)}">`).join('')}</datalist> <button data-a="manual">Manual entry</button>
 <div id="dr">${draft.map((d,i)=>`<div class="c"><div class="g">${['name','q','kcal','p','c','f'].map((x,j)=>`<label><small>${['Food','Servings','kcal each','Protein g','Carbs g','Fat g'][j]}</small><br><input data-d="${i}.${x}" value="${esc(d[x])}" ${j?'type="number" min="0" step="any"':''} style="width:100%"></label>`).join('')}</div><button data-drop="${i}">Remove</button></div>`).join('')}</div>${draft.length?'<button class="p" data-a="savemeal">Save to diary</button>':''}<p><small>All values are estimates. Check them before saving.</small></p></div>
-${['Breakfast','Lunch','Dinner','Snacks'].map(m=>`<h3>${m}</h3>`+(S.meals.map((x,i)=>x.date===sel&&x.meal===m?`<div class="c">${esc(x.name)} × ${x.q}: ${r(x.kcal*x.q)} kcal, ${r(x.p*x.q)} g protein<br><button data-edit="${i}">Edit</button> <button data-del="${i}">Delete</button> <button data-fav="${i}">Save as frequent</button></div>`:'').join('')||'<p class="m">Nothing logged.</p>')).join('')}`},
+${['Breakfast','Lunch','Dinner','Snacks'].map(m=>`<h3>${m}</h3>`+(S.meals.map((x,i)=>x.date===sel&&x.meal===m?`<div class="c">${x.photo?`<img data-ph="${esc(x.photo)}" alt="Meal photo" style="max-height:140px;display:block">`:''}${esc(x.name)} × ${x.q}: ${r(x.kcal*x.q)} kcal, ${r(x.p*x.q)} g protein<br><button data-edit="${i}">Edit</button> <button data-del="${i}">Delete</button> <button data-fav="${i}">Save as frequent</button></div>`:'').join('')||'<p class="m">Nothing logged.</p>')).join('')}`},
 Calendar(){let first=date(month+'-01'),days=new Date(first.getFullYear(),first.getMonth()+1,0).getDate(),ks=[...Array(days)].map((_,i)=>add(month+'-01',i)),s=ks.map(status),d=s.filter(x=>x==='done').length,m=s.filter(x=>x==='miss').length,[cur,best]=streaks(),t=totals(sel),w=plan(sel),l=S.w[sel];
 return `<h1>${first.toLocaleString('en',{month:'long',year:'numeric'})}</h1><button data-m="-1">Previous</button> <button data-m="1">Next</button><p>Completed ${d}, missed ${m}, rate ${r(d/(d+m||1)*100)}%. Streak ${cur}, longest ${best}.</p>
 <div class="cal">${['Su','Mo','Tu','We','Th','Fr','Sa'].map(x=>`<small>${x}</small>`).join('')+'<i></i>'.repeat(first.getDay())+ks.map((k,i)=>`<button class="${s[i]}" data-day="${k}" aria-label="${k} ${s[i]}" ${k===sel?'style="border-color:var(--t)"':''}>${i+1}</button>`).join('')}</div><p><small>Green done, blue scheduled, gray rest, red missed.</small></p>
@@ -124,7 +124,7 @@ setInterval(()=>{let l=S.w[key()];if(l?.on){l.sec++;if(l.sec%5==0)save()}if(rest
 let dl;window.claude?.use('downloads').then(x=>dl=x);
 const give=(filename,data)=>dl?dl.save({filename,data}).catch(()=>alertBox('File not saved.')):Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([data])),download:filename}).click();
 const shrink=(file,max)=>new Promise((ok,no)=>{let i=new Image;i.onload=()=>{let s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(b=>ok({b,u:c.toDataURL('image/jpeg',.7)}),'image/jpeg',.8)};i.onerror=no;i.src=URL.createObjectURL(file)});
-async function analyze(file){let pv=$('#pv');try{let {b,u}=await shrink(file,900);pv.innerHTML=`<img src="${u}" alt="Meal preview" style="max-height:200px"><p id="st">Analyzing…</p>`;let ai=await window.claude?.use('sample');if(!ai||!(await ai.limits()).images)throw 0;
+async function analyze(file){let pv=$('#pv');try{shot=await shrink(file,800);let{b,u}=shot;pv.innerHTML=`<img src="${u}" alt="Meal preview" style="max-height:200px"><p id="st">Analyzing…</p>`;let ai=await window.claude?.use('sample');if(!ai||!(await ai.limits()).images)throw 0;
 let res=await ai.json('Identify each separate food in this meal photo (it may be Filipino). Reply with JSON only: [{"name":"food and estimated serving size","q":1,"kcal":0,"p":0,"c":0,"f":0}] with values per serving in kcal and grams. Return [] if there is no food.',{images:[b]});
 let items=(Array.isArray(res)?res:[]).map(x=>({name:String(x.name),q:+x.q||1,kcal:+x.kcal||0,p:+x.p||0,c:+x.c||0,f:+x.f||0}));if(!items.length){$('#st').textContent='No food recognized. Add it manually.';return}draft.push(...items);draw();$('#pv').innerHTML=`<img src="${u}" alt="Meal preview" style="max-height:200px"><p>AI estimate. Review each item below.</p>`}catch(e){pv.insertAdjacentHTML('beforeend','<p>Photo recognition isn’t available right now. Search or enter the food manually.</p>')}}
 document.addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;let d=t.dataset,k=key(),a=d.a;
@@ -136,9 +136,9 @@ if(a==='reset'||a==='wipe'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='
 if(d.rep){delete log(k).d[d.rep];delete log(k).skip[d.rep];check();rest=60}
 if(a==='manual')draft.push({name:$('#find').value,q:1,kcal:0,p:0,c:0,f:0});
 if(d.drop)draft.splice(d.drop,1);
-if(a==='savemeal'){if(draft.some(x=>!x.name.trim()||[x.q,x.kcal,x.p,x.c,x.f].some(n=>!(+n>=0))))return alertBox('Give each food a name and non-negative numbers.');S.meals.push(...draft.map(x=>({name:x.name,q:+x.q,kcal:+x.kcal,p:+x.p,c:+x.c,f:+x.f,date:sel,meal})));draft=[]}
+if(a==='savemeal'){if(draft.some(x=>!x.name.trim()||[x.q,x.kcal,x.p,x.c,x.f].some(n=>!(+n>=0))))return alertBox('Give each food a name and non-negative numbers.');S.meals.push(...draft.map(x=>({name:x.name,q:+x.q,kcal:+x.kcal,p:+x.p,c:+x.c,f:+x.f,photo:x.photo,date:sel,meal})));let first=S.meals[S.meals.length-draft.length];if(first&&shot){first.id=Date.now();attach(first.id)}draft=[]}
 if(d.edit){draft.push({...S.meals[d.edit]});S.meals.splice(d.edit,1)}
-if(d.del)S.meals.splice(d.del,1);
+if(d.del){let[g]=S.meals.splice(d.del,1);if(g?.photo&&user&&!S.meals.some(m=>m.photo===g.photo))db.storage.from('meal-photos').remove([g.photo])}
 if(d.fav){let {name,kcal,p,c,f}=S.meals[d.fav];if(!S.fav.some(x=>x.name===name))S.fav.push({name,kcal,p,c,f})}
 if(d.m){let x=date(month+'-15');x.setMonth(x.getMonth()+ +d.m);month=key(x).slice(0,7)}
 if(d.day)sel=d.day;
@@ -183,8 +183,15 @@ async function pull(){ready=false;say('Syncing…');
   S={...fresh,...c,owner:user.id};keep();ready=true;say('Loaded your cloud data.')}
  else{if(!c&&S.owner&&!mine)S=JSON.parse(JSON.stringify(fresh));S.owner=user.id;keep();ready=true;await push()}
  draw()}
-async function wipe(){if(user){let{error}=await db.from('app_data').delete().eq('user_id',user.id);if(error)return alertBox('Could not delete cloud data. Nothing was removed.')}
+async function wipe(){if(user){let box=db.storage.from('meal-photos');for(;;){let{data:l,error:le}=await box.list(user.id);if(le||!l?.length)break;let{data:gone,error:re}=await box.remove(l.map(f=>user.id+'/'+f.name));if(re||!gone?.length)return alertBox('Could not delete your meal photos. Try again.')}let{error}=await db.from('app_data').delete().eq('user_id',user.id);if(error)return alertBox('Could not delete cloud data. Nothing was removed.')}
  ready=false;clearTimeout(timer);try{localStorage.removeItem('pdb');localStorage.removeItem('pdb_backup')}catch(e){}location.reload()}
+async function attach(id){let s=shot;shot=null;
+ if(!user)return alertBox('Food saved without the photo. Sign in under Profile to save photos.');
+ let path=user.id+'/'+id+'.jpg',{error}=await db.storage.from('meal-photos').upload(path,s.b,{contentType:'image/jpeg'});
+ if(error)return alertBox('Food saved, but the photo did not upload: '+esc(error.message));
+ let m=S.meals.find(x=>x.id===id);if(m){m.photo=path;save();draw()}}
+const render=draw;
+draw=function(){render();if(user)document.querySelectorAll('[data-ph]').forEach(async i=>{let{data}=await db.storage.from('meal-photos').createSignedUrl(i.dataset.ph,3600);if(data)i.src=data.signedUrl})};
 const profile=V.Profile;
 V.Profile=()=>'<div class="c"><h3>Account</h3>'+(!db?'<p>Sign-in could not load. Check your connection and refresh.</p>':user?`<p>${esc(user.email)}</p><button id="now">Sync now</button> <button id="out">Sign out</button>`:'<p><input id="em" type="email" placeholder="Email" autocomplete="email" aria-label="Email"> <input id="pw" type="password" placeholder="Password (8+ characters)" aria-label="Password"></p><button class="p" id="in">Sign in</button> <button id="up">Create account</button>')+`<p id="sync" role="status">${esc(status_)}</p><label class="btn">Import data file<input type="file" id="imp" accept=".json,application/json" hidden></label></div>`+profile();
 document.addEventListener('click',async e=>{let id=e.target.id;
