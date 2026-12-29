@@ -15,6 +15,7 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);padd
 svg.f{width:130px;height:110px;stroke:var(--a);stroke-width:5;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal button{padding:10px 0}.done{background:#2f7d3a}.plan{background:#22508f}.miss{background:#98322f}.rest{background:#3b403d}
 img{max-width:100%;border-radius:8px}.big{font-size:60px;color:var(--a);animation:pop .7s}@keyframes pop{from{transform:scale(.3)}}
+body.gate{padding-left:0}body.gate nav{display:none}.gate main{max-width:420px;padding-top:12vh}.gate main input,.gate main button{width:100%;margin-bottom:10px}
 </style>
 <nav id="nav"></nav><main id="app"></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -165,7 +166,7 @@ save();draw()});
 document.addEventListener('toggle',e=>{if(e.target.dataset.n&&e.target.open)open=e.target.dataset.n},true);
 // Supabase sync. The publishable key is meant to be public; Row Level Security protects the data.
 const db=window.supabase?.createClient('https://qyefvuaigaviicbqapxt.supabase.co','sb_publishable_LRhO7ZEvafa1S3754a0mPQ_vhP3V7jT');
-let user=null,ready=false,timer=null,status_='Not signed in.';
+let checked=false,user=null,ready=false,timer=null,status_='Not signed in.';
 const fresh=JSON.parse(JSON.stringify({...S,w:{},meals:[],fav:[],hab:{},body:[],ms:{},move:{},at:0,owner:null}));
 const say=t=>{status_=t;let e=$('#sync');if(e)e.textContent=t};
 const keep=()=>{try{localStorage.pdb=JSON.stringify(S)}catch(e){say('This browser’s storage is full.')}};
@@ -204,7 +205,11 @@ document.addEventListener('click',async e=>{let id=e.target.id;
 document.addEventListener('change',async e=>{if(e.target.id!=='imp'||!e.target.files[0])return;
  try{let x=JSON.parse(await e.target.files[0].text());if(!x.p||!Array.isArray(x.meals)||!Array.isArray(x.body))throw 0;
   S={...fresh,...x,owner:user?.id||null};save();draw();alertBox('Data imported. It replaced the records that were here.')}catch(err){alertBox('That isn’t a Project Daddy Body data file.')}});
-db?.auth.onAuthStateChange((ev,session)=>setTimeout(()=>{let u=session?.user||null;if(u?.id===user?.id)return;user=u;ready=false;if(u){draw();pull()}else{say('Not signed in.');draw()}}));
+db?.auth.onAuthStateChange((ev,session)=>setTimeout(()=>{let u=session?.user||null;if(checked&&u?.id===user?.id)return;checked=true;if(u&&S.owner&&S.owner!==u.id)S=JSON.parse(JSON.stringify(fresh));user=u;ready=false;if(u){draw();pull()}else{say('Not signed in.');draw()}}));
+const inner=draw;
+draw=function(){document.body.classList.toggle('gate',!user);if(user)return inner();
+ $('#nav').innerHTML='';$('#app').innerHTML='<h1>PROJECT DADDY BODY</h1><p class="m">Build Strength. Lose Fat. Become Unstoppable.</p>'+(!db?'<p>Sign-in could not load. Check your connection and refresh.</p>':!checked?'<p>Loading…</p>':`<input id="em" type="email" placeholder="Email" autocomplete="email" aria-label="Email"><input id="pw" type="password" placeholder="Password (8+ characters)" aria-label="Password"><button class="p" id="in">Sign in</button><button id="up">Create account</button><p id="sync" role="status">${esc(status_)}</p>`)};
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pw')$('#in').click()});
 document.addEventListener('visibilitychange',async()=>{if(!ready)return;if(document.hidden)return timer&&push();
  let{data}=await db.from('app_data').select('data').maybeSingle();if((data?.data.at||0)>(S.at||0))pull()});
 draw();
